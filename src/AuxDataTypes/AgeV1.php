@@ -8,8 +8,16 @@ use Override;
 class AgeV1 implements ExtensionInterface
 {
     public const AUX_DATA_TYPE = 'age-v1';
-    private const KEY_PREFIX = 'age1';
-    private const KEY_LENGTH = 62;
+
+    // Classic X25519 keys: 32-byte public key
+    private const KEY_PREFIX_CLASSIC = 'age1';
+    private const KEY_LENGTH_CLASSIC = 62;
+
+    // Post-quantum hybrid keys (MLKEM768-X25519): 1184 + 32 = 1216 byte public key
+    // HRP "age1pq" (6) + separator "1" (1) + data (1946) + checksum (6) = 1959
+    private const KEY_PREFIX_PQ = 'age1pq1';
+    private const KEY_LENGTH_PQ = 1959;
+
     private string $lastRejection = '';
 
     #[Override]
@@ -42,15 +50,23 @@ class AgeV1 implements ExtensionInterface
             return false;
         }
 
-        // Check prefix and basic format
-        if (!str_starts_with($auxData, self::KEY_PREFIX)) {
+        // Determine key type and validate accordingly
+        // Check post-quantum prefix first (it's longer and starts with 'age1')
+        if (str_starts_with($auxData, self::KEY_PREFIX_PQ)) {
+            if (strlen($auxData) !== self::KEY_LENGTH_PQ) {
+                $this->lastRejection = 'Incorrect post-quantum key length';
+                return false;
+            }
+        } elseif (str_starts_with($auxData, self::KEY_PREFIX_CLASSIC)) {
+            if (strlen($auxData) !== self::KEY_LENGTH_CLASSIC) {
+                $this->lastRejection = 'Incorrect key length';
+                return false;
+            }
+        } else {
             $this->lastRejection = 'Header is incorrect';
             return false;
         }
-        if (strlen($auxData) !== self::KEY_LENGTH) {
-            $this->lastRejection = 'Incorrect key length';
-            return false;
-        }
+
         $decoded = $this->bech32Decode($auxData);
         return $decoded !== false;
     }
