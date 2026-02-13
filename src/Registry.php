@@ -40,7 +40,7 @@ class Registry
     {
         $type = $extension->getAuxDataType();
         if (array_key_exists($type, $this->auxDataTypes)) {
-            if (!$this->auxDataTypes[$type] instanceof $extension) {
+            if (!$extension instanceof $this->auxDataTypes[$type]) {
                 throw new ExtensionException('Extension already registered');
             }
         }
